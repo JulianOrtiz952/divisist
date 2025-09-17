@@ -1,0 +1,85 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${AUTH_DB_NAME}
+      POSTGRES_USER: ${AUTH_DB_USER}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    ports:
+      - "5434:5432"   # host:container (5434 en tu máquina)
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  auth:
+    build:
+      context: ./auth
+    env_file: .env
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./auth:/app:Z           # hot reload
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8015:8000"           # http://localhost:8015
+
+  db_courses:
+      image: postgres:16-alpine
+      environment:
+        POSTGRES_DB: ${COURSES_DB_NAME}
+        POSTGRES_USER: ${COURSES_DB_USER}
+        POSTGRES_PASSWORD: ${COURSES_DB_PASSWORD}
+      volumes:
+        - pgdata_courses:/var/lib/postgresql/data
+      healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+        interval: 5s
+        timeout: 3s
+        retries: 20
+      ports:
+        - "5436:5432"   # opcional
+
+  courses:
+    build:
+      context: ./courses
+      network: host     # ← importante
+    env_file: .env
+    command: >
+      sh -c "python manage.py makemigrations &&
+             python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./courses:/app:Z
+    depends_on:
+      db_courses:
+        condition: service_healthy
+    ports:
+      - "8016:8000"
+
+volumes:
+  pgdata:
+  pgdata_courses:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
